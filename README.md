@@ -1,6 +1,6 @@
 # oci-gpu-hunter
 
-Version 1.0.3 (2026-12-10)
+Version 1.0.3 (created 2026-12-10, updated 2026-12-10). Author: Sergio Farfan <sergio.farfan@gmail.com>. License: MIT (see LICENSE).
 
 Small Bash tools for hunting GPU capacity on Oracle Cloud Infrastructure (OCI) with the OCI CLI.
 They run on macOS bash 3.2 and on bash 5, need the OCI CLI, standard Unix tools and, for the two launchers, a

@@ -1,2 +1,6 @@
+# .shellcheckrc for oci-gpu-hunter
+# Author:  Sergio Farfan <sergio.farfan@gmail.com>
+# License: MIT (see LICENSE)
+# Version: 1.0.3 (created 2026-12-10, updated 2026-12-10)
 source-path=SCRIPTDIR
 external-sources=true
