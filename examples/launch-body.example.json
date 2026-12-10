@@ -1,0 +1,18 @@
+{
+  "compartmentId": "ocid1.compartment.oc1..exampleuniqueid",
+  "availabilityDomain": "Uocm:EXAMPLE-AD-1",
+  "displayName": "gpu-hunt-01",
+  "shape": "VM.GPU.A10.2",
+  "sourceDetails": {
+    "sourceType": "image",
+    "imageId": "ocid1.image.oc1..exampleuniqueid",
+    "bootVolumeSizeInGBs": 250
+  },
+  "createVnicDetails": {
+    "subnetId": "ocid1.subnet.oc1..exampleuniqueid",
+    "assignPublicIp": false
+  },
+  "metadata": {
+    "ssh_authorized_keys": "<your public key>"
+  }
+}

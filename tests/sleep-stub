@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Title:    Sleep stand-in (tests only)
+# File:     tests/sleep-stub
+# Author:   Sergio Farfan <sergio.farfan@gmail.com>
+# Licence:  MIT
+# Version:  1.0.0
+# Created:  2026-12-10
+# Updated:  2026-12-10
+# Purpose:  Logs the requested seconds to $STUB_DIR/sleeps.log and returns at once.
+#           STUB_SLEEP_BLOCK=1 really sleeps 30 s (for the signal test).
+# ==============================================================================
+
+echo "$1" >> "${STUB_DIR:?}/sleeps.log"
+if [ "${STUB_SLEEP_BLOCK:-0}" = 1 ]; then exec sleep 30; fi
+exit 0

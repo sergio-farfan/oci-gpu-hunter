@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Title:    Alert stand-in (tests only)
+# File:     tests/alert-stub
+# Author:   Sergio Farfan <sergio.farfan@gmail.com>
+# Licence:  MIT
+# Version:  1.0.0
+# Created:  2026-12-10
+# Updated:  2026-12-10
+# Purpose:  Logs "title|message" to $STUB_DIR/alerts.log.
+# ==============================================================================
+
+echo "$1|$2" >> "${STUB_DIR:?}/alerts.log"

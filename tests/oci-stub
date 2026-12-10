@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Title:    Scripted stand-in for the OCI CLI (tests only)
+# File:     tests/oci-stub
+# Author:   Sergio Farfan <sergio.farfan@gmail.com>
+# Licence:  MIT
+# Version:  1.0.1
+# Created:  2026-12-10
+# Updated:  2026-12-10
+# Purpose:  The tools call the CLI through OCI_BIN; the tests point it here. Offline.
+# Scenario: STUB_DIR holds <kind>.seq (one outcome per call, the last repeats) and
+#           the log calls.log. Kinds: list, launch, report, limit. Outcomes:
+#             list:    none | held:NAME=SHAPE[,NAME=SHAPE...] | err:STATUS[:CODE] | net
+#             launch:  ok | capacity | err:STATUS[:CODE] | net
+#             report:  a status word such as AVAILABLE | err:STATUS[:CODE] | net | junk
+#             limit:   a number | err:STATUS[:CODE] | net | junk
+#           Error layouts copy the CLI ServiceError and RequestException blocks.
+# ==============================================================================
+
+set -u
+: "${STUB_DIR:?STUB_DIR is not set}"
+ALL="$*"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --profile|--region|--connection-timeout|--read-timeout|--max-retries) shift 2 ;;
+    --no-retry) shift ;;
+    *) break ;;
+  esac
+done
+case "${1:-} ${2:-} ${3:-}" in
+  "compute instance list")                      kind=list ;;
+  "compute instance launch")                    kind=launch ;;
+  "compute compute-capacity-report create")     kind=report ;;
+  "limits resource-availability get")           kind=limit ;;
+  *) echo "oci-stub: unsupported command: $ALL" >&2; exit 99 ;;
+esac
+echo "CALL $kind $ALL" >> "$STUB_DIR/calls.log"
+if [ "${STUB_WARN:-0}" = 1 ]; then echo "WARNING: stub warning on stderr" >&2; fi
+
+n=0; [ -f "$STUB_DIR/$kind.n" ] && n=$(cat "$STUB_DIR/$kind.n")
+n=$((n + 1)); echo "$n" > "$STUB_DIR/$kind.n"
+if [ -f "$STUB_DIR/$kind.seq" ]; then
+  total=$(wc -l < "$STUB_DIR/$kind.seq" | tr -d ' ')
+  idx=$n; [ "$idx" -gt "$total" ] && idx=$total
+  outcome=$(sed -n "${idx}p" "$STUB_DIR/$kind.seq")
+else
+  case "$kind" in list) outcome=none ;; launch) outcome=ok ;; report) outcome=OUT_OF_HOST_CAPACITY ;; limit) outcome=0 ;; esac
+fi
+
+svcerr() { # status code message
+  printf '%s\n' 'ServiceError:' '{' \
+    '    "client_version": "Oracle-PythonSDK/0.0.0, Oracle-PythonCLI/0.0.0",' \
+    "    \"code\": \"$2\"," \
+    '    "logging_tips": "Please run the OCI CLI command using --debug flag to find more debug information.",' \
+    "    \"message\": \"$3\"," \
+    '    "opc-request-id": "TEST0000000000000000000000000000/TEST/TEST",' \
+    '    "operation_name": "stubOperation",' \
+    '    "request_endpoint": "GET https://iaas.us-example-1.oraclecloud.com/20160918/stub",' \
+    "    \"status\": $1," \
+    '    "target_service": "compute",' \
+    '    "timestamp": "2026-12-10T00:00:00.000000+00:00"' \
+    '}' >&2
+}
+reqexc() {
+  printf '%s\n' 'RequestException:' '{' \
+    '    "client_version": "Oracle-PythonCLI/0.0.0",' \
+    '    "message": "The request timed out. The request may have reached the service and the operation may have completed. Verify the resource state before retrying.",' \
+    '    "request_endpoint": null,' \
+    '    "target_service": "CLI"' \
+    '}' >&2
+}
+fail_with() { # outcome text after "err:"
+  local rest="$1" st code
+  st=${rest%%:*}; code=Stub; case "$rest" in *:*) code=${rest#*:} ;; esac
+  svcerr "$st" "$code" "stub error $st $code"
+  exit 1
+}
+
+case "$outcome" in
+  net) reqexc; exit 1 ;;
+  fatal) echo "ERROR: The profile was not found in the config file" >&2; exit 1 ;;
+  err:*) fail_with "${outcome#err:}" ;;
+esac
+
+case "$kind" in
+  list)
+    case "$outcome" in
+      none) echo '[]' ;;
+      held:*)
+        lines=$(printf '%s' "${outcome#held:}" | tr ',' '\n')
+        total=$(printf '%s\n' "$lines" | wc -l | tr -d ' ')
+        echo '['
+        printf '%s\n' "$lines" | {
+          i=0
+          while IFS= read -r it; do
+            i=$((i + 1)); sep=","; [ "$i" -eq "$total" ] && sep=""
+            echo "  \"${it%%=*}|${it#*=}|ocid1.instance.oc1..exampleuniqueid\"$sep"
+          done
+        }
+        echo ']'
+        ;;
+    esac
+    ;;
+  launch)
+    case "$outcome" in
+      ok) for a in "$@"; do case "$a" in file://*) echo "BODY $(grep -o '"displayName"[^,}]*' "${a#file://}" | tail -1 | tr -d ' ",' | cut -d: -f2)" >> "$STUB_DIR/calls.log" ;; esac; done
+          echo "ocid1.instance.oc1..exampleuniqueid" ;;
+      capacity) svcerr 500 InternalError "Out of host capacity."; exit 1 ;;
+      *) echo "oci-stub: bad launch outcome $outcome" >&2; exit 99 ;;
+    esac
+    ;;
+  report|limit)
+    case "$outcome" in
+      junk) echo "not a token!" ;;
+      *) echo "$outcome" ;;
+    esac
+    ;;
+esac
+exit 0
