@@ -1,6 +1,6 @@
 # oci-gpu-hunter
 
-Version 1.0.2 (2026-12-10)
+Version 1.0.3 (2026-12-10)
 
 Small Bash tools for hunting GPU capacity on Oracle Cloud Infrastructure (OCI) with the OCI CLI.
 They run on macOS bash 3.2 and on bash 5, need the OCI CLI, standard Unix tools and, for the two launchers, a
@@ -8,7 +8,7 @@ working `python3`, and are shellcheck-clean.
 
 | Tool | What it does | Changes anything? |
 |---|---|---|
-| `bin/gpu-scout.sh` | Asks the compute capacity report which GPU shapes have host capacity in one availability domain, and optionally reads a service limit's free count. Can loop and alert. | No, read-only |
+| `bin/gpu-scout.sh` | Asks the compute capacity report which shapes (A10 GPU shapes by default, any with `--shapes`) have host capacity in one availability domain, and optionally reads a service limit's free count. Can loop and alert. | No, read-only |
 | `bin/gpu-grab.sh` | Launches one or more instances from launch bodies and retries until every named instance is live. | Yes, launches billable instances |
 | `bin/gpu-limit-watch.sh` | Waits until a service limit is raised, then launches one instance. | Yes, launches one billable instance |
 
@@ -25,6 +25,29 @@ A launch can fail for two reasons that look alike and need different answers.
 
 The capacity report is a hint, not a promise: capacity can be gone by the time you launch. Only a capacity
 reservation holds capacity, and it bills from the moment it is created.
+
+## Before you hunt: prerequisites
+
+The tools catch a host only if everything except the host is ready in the hunted region. They work for any shape the region offers; the A10 shapes are only the scout's default list.
+
+1. **The shape is offered there.** `oci compute shape list --compartment-id <compartment> --availability-domain <AD> --all --query 'data[].shape'` lists what the availability domain can launch; a capacity report answer of `HARDWARE_NOT_SUPPORTED` means the shape is not stocked there. Find the limit that governs the shape family with `oci limits definition list --compartment-id <tenancy> --service-name compute --all --query 'data[].name'`.
+2. **The region is subscribed** by a tenancy administrator. A new region can answer 401 for a few minutes after the subscription is ready.
+3. **The service limit is already high enough** in that region and availability domain for one instance of the shape (for example `gpu-a10-count` 2 for VM.GPU.A10.2, 4 for BM.GPU.A10.4). A new region can start at 0; file the limit increase request before the hunt. Stopped instances count toward limits.
+4. **A VCN and subnet in the hunted region.** The launch body needs a `subnetId` there; subnets are regional. A private subnet is enough.
+5. **An image OCID for that region** that supports the shape; image OCIDs are regional.
+6. **A complete launch body** (compartment, availability domain, shape, image, subnet, SSH public key). Check it with `gpu-grab.sh --dry-run`.
+7. **IAM**, with your own group and compartments (Oracle common policies, core services reference, service limits overview):
+
+```text
+Allow group GpuHunters to manage compute-capacity-reports in tenancy
+Allow group GpuHunters to manage instance-family in compartment <compartment>
+Allow group GpuHunters to use virtual-network-family in compartment <network-compartment>
+Allow group GpuHunters to read app-catalog-listing in tenancy
+Allow group GpuHunters to inspect limits in tenancy
+Allow group GpuHunters to read resource-availability in tenancy
+```
+
+8. **Tools:** the OCI CLI with a profile for the hunted region; python3 for `gpu-grab.sh` and `gpu-limit-watch.sh`.
 
 ## Quick start
 
